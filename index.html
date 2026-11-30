@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mentee Hub</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1c1b19;--mute:#6b6862;--line:#e6e3dc;--accent:#d9480f;--accent-soft:#fff1e8;--ok:#2b8a3e;--ok-soft:#ebfbee;--warn:#b7791f;--warn-soft:#fff8e1;--bad:#c92a2a;--bad-soft:#fff0f0;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;letter-spacing:-.01em}
+header h1 span{color:var(--accent)}
+nav{display:flex;gap:4px;margin-left:12px;flex-wrap:wrap}
+nav button{border:0;background:none;padding:7px 12px;border-radius:8px;font:inherit;color:var(--mute);cursor:pointer}
+nav button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.spacer{flex:1}
+.sync-pill{font-size:12px;color:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#cfcabe}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.small{padding:4px 10px;font-size:12.5px}
+main{padding:20px 24px;max-width:1400px;margin:0 auto}
+.grid{display:grid;gap:14px}
+.stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.stat .n{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.stat .l{color:var(--mute);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+.stat.bad .n{color:var(--bad)} .stat.warn .n{color:var(--warn)} .stat.ok .n{color:var(--ok)}
+.stat{cursor:pointer}
+h2{font-size:15px;margin:22px 0 10px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input[type=search],.toolbar select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.toolbar input[type=search]{min-width:240px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tablewrap{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#faf9f6;font-weight:600;color:var(--mute);font-size:12px;cursor:pointer;user-select:none}
+tbody tr:hover{background:#fcfbf8;cursor:pointer}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+.tag.ok{background:var(--ok-soft);color:var(--ok)} .tag.bad{background:var(--bad-soft);color:var(--bad)} .tag.warn{background:var(--warn-soft);color:var(--warn)} .tag.mute{background:#f1efe9;color:var(--mute)}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+a{color:var(--accent)}
+.drawer{position:fixed;inset:0;background:rgba(20,18,15,.35);display:none;z-index:20}
+.drawer.open{display:block}
+.drawer .panel{position:absolute;right:0;top:0;bottom:0;width:min(640px,100%);background:var(--bg);overflow:auto;padding:22px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13.5px}
+.kv div:nth-child(odd){color:var(--mute)}
+.modal{position:fixed;inset:0;background:rgba(20,18,15,.4);display:none;z-index:30;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.modal .box{background:var(--card);border-radius:14px;max-width:720px;width:100%;max-height:90vh;overflow:auto;padding:24px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:4px 0 12px 38px}
+.steps li:before{content:counter(s);position:absolute;left:0;top:2px;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center}
+.bm{display:inline-block;padding:8px 16px;background:#1c1b19;color:#fff!important;border-radius:8px;text-decoration:none;font-weight:600;cursor:grab}
+textarea,input.f,select.f{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+textarea{min-height:110px;resize:vertical}
+label.l{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.queue li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.queue li.sent{opacity:.5}
+.queue li.cur{background:var(--accent-soft);border-radius:6px;padding-left:6px}
+.note{background:var(--warn-soft);border:1px solid #f2dfa7;border-radius:8px;padding:10px 12px;font-size:13px}
+.bars{display:flex;flex-direction:column;gap:6px}
+.barrow{display:grid;grid-template-columns:70px 1fr 110px;gap:8px;align-items:center;font-size:12.5px}
+.barrow .t{height:8px;background:#eeeae2;border-radius:4px;overflow:hidden}
+.barrow .t i{display:block;height:100%;background:var(--ok)}
+.barrow .t i.low{background:var(--bad)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:50}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mentee <span>Hub</span></h1>
+  <nav id="nav">
+    <button data-v="overview" class="on">Overview</button>
+    <button data-v="placement">Placement mentees</button>
+    <button data-v="fresher">Fresher mentees</button>
+    <button data-v="message">Send messages</button>
+    <button data-v="settings">Data &amp; settings</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="sync-pill" id="syncPill">Never synced</span>
+  <button class="btn primary" id="fetchBtn">⟳ Fetch from UMS</button>
+</header>
+
+<main id="main"></main>
+
+<div class="drawer" id="drawer"><div class="panel" id="drawerPanel"></div></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const KEY = 'menteeHub.v1';
+const SITE = location.origin + location.pathname.replace(/index\.html$/, '');
+const ALLOWED = ['https://ums.lpu.in', 'https://erp.lpu.in'];
+const LOW_ATT = 75;
+
+// ---------------- storage ----------------
+let db = load();
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.students) return d; } catch (e) {}
+  return { students: {}, lastList: null, lastSync: null, notes: {}, log: [], templates: null, settings: { placementTypes: ['Appointment Based'], fresherTypes: ['FreshmenNov', 'Monthly'] } };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Could not save in browser storage: ' + e.message); } }
+
+const DEFAULT_TEMPLATES = [
+  { id: 'meeting', name: 'Come for meeting', text: 'Hi {name}, this is {mentor} (your mentor). Please come for the mentor meeting on {date} at {time} in {venue}. Attendance is compulsory.' },
+  { id: 'form', name: 'Fill this form', text: 'Hi {name}, please fill this form by {date}: {link}\nIt is mandatory. – {mentor}' },
+  { id: 'call', name: 'Pick my call', text: 'Hi {name}, I tried calling you. Please pick up my call or call me back today. – {mentor}' },
+  { id: 'urgent', name: 'Urgent meet', text: 'Hi {name}, URGENT: please meet me today at {time} in {venue}. – {mentor}' },
+  { id: 'attendance', name: 'Low attendance warning', text: 'Hi {name}, your attendance is {attendance}%, below the required 75%. Please attend all classes and meet me on {date}. – {mentor}' },
+  { id: 'parent', name: 'Parent update', text: 'Namaste, this is {mentor}, mentor of {name} at LPU. {name}\'s current attendance is {attendance}%. Please call me at your convenience.' },
+  { id: 'placement', name: 'Placement drive', text: 'Hi {name}, a placement drive is open. Please register before the deadline: {link} – {mentor}' }
+];
+if (!db.templates) db.templates = DEFAULT_TEMPLATES.slice();
+
+// ---------------- helpers ----------------
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = t => t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+const inr = n => n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN');
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500); }
+function group(s) {
+  const t = (s.mentoringType || '').toLowerCase();
+  if (db.settings.placementTypes.some(x => t.includes(x.toLowerCase()))) return 'placement';
+  if (db.settings.fresherTypes.some(x => t.includes(x.toLowerCase()))) return 'fresher';
+  return 'placement';
+}
+const all = () => Object.values(db.students);
+const att = s => s.attendance && s.attendance.currentTerm && s.attendance.currentTerm.pct != null ? s.attendance.currentTerm.pct : s.attendancePct;
+const flags = s => {
+  const f = [];
+  const a = att(s);
+  if (a != null && a < LOW_ATT) f.push(['bad', 'Low attendance']);
+  if (s.feeBalance > 10000) f.push(['warn', 'Fee due']);
+  if (/detain/i.test(s.status || '')) f.push(['bad', 'Detained']);
+  if (/block/i.test(s.status || '')) f.push(['bad', 'Blocked']);
+  if (s.meetingStatus && /schedule|pending/i.test(s.meetingStatus) && group(s) === 'fresher') f.push(['warn', 'Meeting pending']);
+  return f;
+};
+function attClass(a) { return a == null ? 'mute' : a < LOW_ATT ? 'bad' : a < 85 ? 'warn' : 'ok'; }
+
+// ---------------- views ----------------
+let view = 'overview';
+const state = { placement: { q: '', f: '', sort: 'name', dir: 1 }, fresher: { q: '', f: '', sort: 'name', dir: 1 } };
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.v); });
+function go(v, filter) {
+  view = v;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (filter != null && state[v]) state[v].f = filter;
+  render();
+}
+function render() {
+  $('#syncPill').textContent = db.lastSync ? 'Last synced ' + fmtDate(db.lastSync) : 'Never synced';
+  ({ overview: renderOverview, placement: () => renderList('placement'), fresher: () => renderList('fresher'), message: renderMessage, settings: renderSettings })[view]();
+}
+
+function renderOverview() {
+  const S = all();
+  if (!S.length) { $('#main').innerHTML = onboarding(); return; }
+  const P = S.filter(s => group(s) === 'placement'), F = S.filter(s => group(s) === 'fresher');
+  const low = S.filter(s => { const a = att(s); return a != null && a < LOW_ATT; });
+  const fee = S.filter(s => s.feeBalance > 10000);
+  const placed = P.filter(s => s.placement && s.placement.placed);
+  const pend = F.filter(s => /schedule|pending/i.test(s.meetingStatus || ''));
+  const stat = (n, l, cls, v, f) => `<div class="card stat ${cls}" data-go="${v}" data-f="${f}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  const alerts = S.filter(s => flags(s).length).sort((a, b) => (att(a) ?? 999) - (att(b) ?? 999));
+  $('#main').innerHTML = `
+    <div class="grid stats">
+      ${stat(P.length, 'Placement mentees', '', 'placement', '')}
+      ${stat(F.length, 'Fresher mentees', '', 'fresher', '')}
+      ${stat(placed.length + ' / ' + P.length, 'Placed', 'ok', 'placement', 'placed')}
+      ${stat(low.length, 'Attendance below 75%', low.length ? 'bad' : 'ok', low.some(s => group(s) === 'fresher') && !low.some(s => group(s) === 'placement') ? 'fresher' : 'placement', 'low')}
+      ${stat(fee.length, 'Fee balance &gt; ₹10k', fee.length ? 'warn' : 'ok', 'placement', 'fee')}
+      ${stat(pend.length, 'Fresher meetings pending', pend.length ? 'warn' : 'ok', 'fresher', 'meeting')}
+    </div>
+    <h2>Needs attention (${alerts.length})</h2>
+    ${alerts.length ? table(alerts, ['name', 'group', 'section', 'phone', 'att', 'fee', 'flags'], null) : '<div class="card empty">All good — no alerts.</div>'}
+  `;
+  document.querySelectorAll('[data-go]').forEach(el => el.onclick = () => go(el.dataset.go, el.dataset.f));
+  bindRows();
+}
+
+function onboarding() {
+  return `<div class="card" style="max-width:760px;margin:30px auto;padding:28px">
+    <h2 style="margin-top:0;font-size:20px">Welcome! Let's load your mentees from UMS</h2>
+    <p style="color:var(--mute)">All student data stays in <b>this browser only</b>. Nothing is uploaded to GitHub or any server.</p>
+    ${syncSteps()}
+  </div>`;
+}
+
+function syncSteps() {
+  return `<ol class="steps">
+    <li><b>One-time:</b> drag this button to your bookmarks bar (press <kbd>Ctrl+Shift+B</kbd> if the bar is hidden):<br><br>
+      <a class="bm" id="bmLink" href="#" onclick="event.preventDefault();toast('Drag me to the bookmarks bar, don\\'t click here.')">⟳ Mentee Sync</a></li>
+    <li><b>Mentee list</b> (do this when mentees change): open <a href="https://ums.lpu.in/lpuums/frmStudentCounselling.aspx" target="_blank" rel="noopener">UMS → Student Counselling</a> (log in first), then click the <b>Mentee Sync</b> bookmark.</li>
+    <li><b>Full details</b> (phone, attendance, marks, placement): open <a href="https://erp.lpu.in/dashboard/staff/examination/masters/studentacademicdetails" target="_blank" rel="noopener">ERP → Student Academic Details</a> and click the bookmark again. Keep that tab open until it says Done. It takes about 10–15 seconds per student.</li>
+    <li>Data appears here automatically, live, while the sync runs.</li>
+  </ol>`;
+}
+
+const COLS = {
+  name: ['Name', s => `<b>${esc(s.name)}</b><div style="color:var(--mute);font-size:11.5px">${esc(s.reg)}</div>`, s => (s.name || '').toLowerCase()],
+  group: ['Type', s => group(s) === 'fresher' ? '<span class="tag mute">Fresher</span>' : '<span class="tag mute">Placement</span>', s => group(s)],
+  section: ['Section', s => esc(s.section || '—'), s => s.section || ''],
+  program: ['Program', s => esc((s.program || '').replace(/Bachelor of Technology|B\.Tech\.?/, 'B.Tech').slice(0, 40)), s => s.program || ''],
+  phone: ['Phone', s => s.phone ? `<a href="tel:${esc(s.phone)}" onclick="event.stopPropagation()">${esc(s.phone)}</a>` : '—', s => s.phone || ''],
+  parent: ['Father phone', s => s.father && s.father.phone ? `<a href="tel:${esc(s.father.phone)}" onclick="event.stopPropagation()">${esc(s.father.phone)}</a>` : '—', s => (s.father && s.father.phone) || ''],
+  att: ['Attendance', s => { const a = att(s); return a == null ? '—' : `<span class="tag ${attClass(a)}">${a}%</span>`; }, s => att(s) ?? -1],
+  classes: ['Classes (term)', s => { const c = s.attendance && s.attendance.currentTerm; return c && c.delivered ? `${c.attended}/${c.delivered}` : '—'; }, s => (s.attendance && s.attendance.currentTerm && s.attendance.currentTerm.attended) || 0],
+  cgpa: ['CGPA', s => s.cgpa ? s.cgpa.toFixed(2) : '—', s => s.cgpa || 0],
+  marks12: ['10th / 12th', s => `${s.tenth ?? '—'} / ${s.twelfth ?? '—'}`, s => s.twelfth || 0],
+  fee: ['Fee balance', s => s.feeBalance == null ? '—' : `<span class="${s.feeBalance > 10000 ? 'tag warn' : ''}">${inr(s.feeBalance)}</span>`, s => s.feeBalance || 0],
+  placement: ['Placement', s => !s.placement ? '—' : s.placement.placed ? `<span class="tag ok">Placed</span> ${esc((s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status)) || {}).company || '')}` : '<span class="tag mute">Not yet</span>', s => s.placement && s.placement.placed ? 1 : 0],
+  meeting: ['Meetings', s => esc(s.meetingStatus || '—'), s => s.meetingStatus || ''],
+  flags: ['Alerts', s => flags(s).map(f => `<span class="tag ${f[0]}">${f[1]}</span>`).join(' '), s => flags(s).length],
+  synced: ['Updated', s => s.syncedAt ? fmtDate(s.syncedAt) : '<span class="tag warn">list only</span>', s => s.syncedAt || 0]
+};
+
+function table(rows, cols, st, kind) {
+  return `<div class="tablewrap"><table><thead><tr>${kind ? '<th style="width:28px"><input type="checkbox" data-allsel></th>' : ''}${cols.map(c => `<th data-sort="${c}">${COLS[c][0]}${st && st.sort === c ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(s => `<tr data-reg="${esc(s.reg)}">${kind ? `<td onclick="event.stopPropagation()"><input type="checkbox" data-sel="${esc(s.reg)}" ${selected.has(s.reg) ? 'checked' : ''}></td>` : ''}${cols.map(c => `<td class="${['att', 'cgpa', 'fee', 'classes'].includes(c) ? 'num' : ''}">${COLS[c][1](s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function bindRows() { document.querySelectorAll('tr[data-reg]').forEach(tr => tr.onclick = () => openStudent(tr.dataset.reg)); }
+
+const selected = new Set();
+const FILTERS = {
+  '': ['All', () => true],
+  low: ['Attendance < 75%', s => { const a = att(s); return a != null && a < LOW_ATT; }],
+  fee: ['Fee due', s => s.feeBalance > 10000],
+  placed: ['Placed', s => s.placement && s.placement.placed],
+  notplaced: ['Not placed', s => s.placement && !s.placement.placed],
+  meeting: ['Meeting pending', s => /schedule|pending/i.test(s.meetingStatus || '')],
+  stale: ['Not synced', s => !s.syncedAt]
+};
+function renderList(kind) {
+  const st = state[kind];
+  const cols = kind === 'placement'
+    ? ['name', 'section', 'program', 'phone', 'att', 'cgpa', 'placement', 'fee', 'flags', 'synced']
+    : ['name', 'section', 'phone', 'parent', 'att', 'classes', 'marks12', 'meeting', 'fee', 'flags', 'synced'];
+  const filters = kind === 'placement' ? ['', 'low', 'fee', 'placed', 'notplaced', 'stale'] : ['', 'low', 'fee', 'meeting', 'stale'];
+  let rows = all().filter(s => group(s) === kind).filter(FILTERS[st.f] ? FILTERS[st.f][1] : () => true);
+  if (st.q) { const q = st.q.toLowerCase(); rows = rows.filter(s => [s.name, s.reg, s.section, s.phone, s.program].join(' ').toLowerCase().includes(q)); }
+  const key = COLS[st.sort][2];
+  rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * st.dir; });
+  $('#main').innerHTML = `
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search name, reg no, section, phone…" value="${esc(st.q)}">
+      ${filters.map(f => `<span class="chip ${st.f === f ? 'on' : ''}" data-f="${f}">${FILTERS[f][0]}</span>`).join('')}
+      <div class="spacer"></div>
+      <span style="color:var(--mute)" id="selCount"></span>
+      <button class="btn small" id="msgSel">✉ Message selected</button>
+      <button class="btn small" id="csv">⬇ Export CSV</button>
+    </div>
+    ${rows.length ? table(rows, cols, st, kind) : `<div class="card empty">${all().length ? 'No students match.' : 'No data yet. Click “Fetch from UMS”.'}</div>`}`;
+  const q = $('#q'); q.oninput = () => { st.q = q.value; const p = q.selectionStart; renderList(kind); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => { st.f = c.dataset.f; renderList(kind); });
+  document.querySelectorAll('th[data-sort]').forEach(th => th.onclick = () => { if (st.sort === th.dataset.sort) st.dir *= -1; else { st.sort = th.dataset.sort; st.dir = 1; } renderList(kind); });
+  document.querySelectorAll('[data-sel]').forEach(cb => cb.onchange = () => { cb.checked ? selected.add(cb.dataset.sel) : selected.delete(cb.dataset.sel); updSel(); });
+  const allCb = document.querySelector('[data-allsel]'); if (allCb) allCb.onchange = () => { rows.forEach(s => allCb.checked ? selected.add(s.reg) : selected.delete(s.reg)); renderList(kind); };
+  $('#msgSel').onclick = () => { if (!selected.size) rows.forEach(s => selected.add(s.reg)); go('message'); };
+  $('#csv').onclick = () => exportCSV(rows, kind);
+  updSel(); bindRows();
+}
+function updSel() { const e = $('#selCount'); if (e) e.textContent = selected.size ? selected.size + ' selected' : ''; }
+
+function openStudent(reg) {
+  const s = db.students[reg]; if (!s) return;
+  const c = s.attendance && s.attendance.currentTerm;
+  const contact = (lbl, p) => p && (p.phone || p.email) ? `<div>${lbl}</div><div>${esc(p.name || '')} ${p.phone ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a> · <a href="${waLink(p.phone, '')}" target="wa">WhatsApp</a>` : ''} ${p.email ? `· <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}</div>` : '';
+  $('#drawerPanel').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start">
+      <div><h2 style="margin:0;font-size:20px">${esc(s.name)}</h2><div style="color:var(--mute)">${esc(s.reg)} · ${esc(s.section || '')} · ${esc(s.program || '')}</div></div>
+      <button class="btn small" onclick="closeDrawer()">✕</button>
+    </div>
+    <div style="margin:10px 0">${flags(s).map(f => `<span class="tag ${f[0]}">${f[1]}</span>`).join(' ')}</div>
+    <div class="grid stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card stat ${attClass(att(s))}"><div class="n">${att(s) ?? '—'}${att(s) != null ? '%' : ''}</div><div class="l">Attendance</div></div>
+      <div class="card stat"><div class="n">${c && c.delivered ? c.attended + '/' + c.delivered : '—'}</div><div class="l">Classes (term)</div></div>
+      <div class="card stat"><div class="n">${s.cgpa ? s.cgpa.toFixed(2) : '—'}</div><div class="l">CGPA</div></div>
+      <div class="card stat ${s.feeBalance > 10000 ? 'warn' : ''}"><div class="n" style="font-size:20px">${inr(s.feeBalance)}</div><div class="l">Fee balance</div></div>
+    </div>
+    <h2>Contacts</h2>
+    <div class="card kv">
+      ${contact('Student', { phone: s.phone, email: s.email })}
+      ${contact('Father', s.father)}${contact('Mother', s.mother)}${contact('Guardian', s.guardian)}
+      <div>Hostel</div><div>${esc(s.hostel || '—')}</div>
+      <div>10th / 12th</div><div>${s.tenth ?? '—'}% / ${s.twelfth ?? '—'}%</div>
+      <div>Mentoring</div><div>${esc(s.mentoringType || '—')} · ${esc(s.meetingStatus || '')}</div>
+      <div>Status</div><div>${esc(s.status || '—')} · batch ${esc(s.batch || '—')}</div>
+    </div>
+    ${c && c.courses.length ? `<h2>Course-wise attendance (term ${esc(c.term)})</h2><div class="card bars">${c.courses.map(k => `<div class="barrow"><b>${esc(k.code)}</b><div class="t"><i class="${k.pct < LOW_ATT ? 'low' : ''}" style="width:${k.pct || 0}%"></i></div><span>${k.pct}% · ${k.attended}/${k.delivered}</span></div>`).join('')}</div>` : ''}
+    ${s.result && s.result.courses.length ? `<h2>Marks ${s.result.term ? '(' + esc(s.result.term) + ')' : ''}</h2><div class="tablewrap"><table><tr><th>Course</th><th>Total</th><th>ETT</th></tr>${s.result.courses.map(r => `<tr><td>${esc(r.code)} · ${esc(r.name)}</td><td>${esc(r.total)}</td><td>${esc(r.ett)}</td></tr>`).join('')}</table></div>` : ''}
+    ${s.placement && s.placement.offers.length ? `<h2>Placement</h2><div class="card">${s.placement.offers.map(o => `<div><span class="tag ${/PLACED|SELECTED/i.test(o.status) ? 'ok' : 'mute'}">${esc(o.status)}</span> <b>${esc(o.company)}</b> <span style="color:var(--mute)">${esc(o.date)}</span></div>`).join('')}</div>` : ''}
+    <h2>My notes (private, this browser)</h2>
+    <textarea id="noteBox" placeholder="Meeting notes, counselling remarks…">${esc(db.notes[reg] || '')}</textarea>
+    <div style="margin-top:8px;display:flex;gap:8px"><button class="btn primary small" id="saveNote">Save note</button>
+    <button class="btn small" onclick="selected.clear();selected.add('${esc(reg)}');closeDrawer();go('message')">✉ Message this student</button></div>
+    <p style="color:var(--mute);font-size:12px">Last updated from UMS: ${fmtDate(s.syncedAt)}</p>`;
+  $('#saveNote').onclick = () => { db.notes[reg] = $('#noteBox').value; save(); toast('Note saved'); };
+  $('#drawer').classList.add('open');
+}
+function closeDrawer() { $('#drawer').classList.remove('open'); }
+$('#drawer').addEventListener('click', e => { if (e.target.id === 'drawer') closeDrawer(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); $('#modal').classList.remove('open'); } });
+
+// ---------------- messaging ----------------
+const msg = { tpl: 'meeting', to: 'student', channel: 'whatsapp', vars: { mentor: '', date: '', time: '', venue: '', link: '' }, queue: [], idx: 0 };
+function waLink(phone, text) {
+  let p = String(phone || '').replace(/\D/g, '');
+  if (p.length === 10) p = '91' + p;
+  return 'https://web.whatsapp.com/send?phone=' + p + '&text=' + encodeURIComponent(text);
+}
+function fill(text, s) {
+  const v = Object.assign({}, msg.vars, { name: (s.name || '').split(' ')[0], fullname: s.name || '', reg: s.reg, attendance: att(s) ?? '—', section: s.section || '' });
+  return text.replace(/\{(\w+)\}/g, (m, k) => v[k] != null && v[k] !== '' ? v[k] : m);
+}
+function target(s) {
+  const p = msg.to === 'father' ? s.father : msg.to === 'mother' ? s.mother : { phone: s.phone, email: s.email };
+  return p || {};
+}
+function renderMessage() {
+  msg.vars.mentor = msg.vars.mentor || db.settings.mentorName || '';
+  const recips = [...selected].map(r => db.students[r]).filter(Boolean);
+  const t = db.templates.find(x => x.id === msg.tpl) || db.templates[0];
+  const preview = recips[0] ? fill(t.text, recips[0]) : fill(t.text, { name: 'Student', reg: '' });
+  $('#main').innerHTML = `
+  <div class="two">
+    <div class="card">
+      <h2 style="margin-top:0">1. Recipients (${recips.length})</h2>
+      <div class="toolbar">
+        <button class="btn small" data-pick="fresher">All freshers</button>
+        <button class="btn small" data-pick="placement">All placement</button>
+        <button class="btn small" data-pick="low">Low attendance</button>
+        <button class="btn small" data-pick="notplaced">Not placed</button>
+        <button class="btn small" data-pick="clear">Clear</button>
+      </div>
+      <div style="max-height:140px;overflow:auto;font-size:12.5px;color:var(--mute)">${recips.map(s => esc(s.name)).join(', ') || 'Pick a group above, or select students from the Placement / Fresher tabs.'}</div>
+      <label class="l">Send to</label>
+      <select class="f" id="to"><option value="student">Student</option><option value="father">Father</option><option value="mother">Mother</option></select>
+      <label class="l">Channel</label>
+      <select class="f" id="channel"><option value="whatsapp">WhatsApp Web (one by one)</option><option value="email">Email (one by one)</option><option value="emailbcc">Email (one mail, all in BCC)</option></select>
+
+      <h2>2. Message</h2>
+      <select class="f" id="tpl">${db.templates.map(x => `<option value="${x.id}" ${x.id === msg.tpl ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <label class="l">Template text — placeholders: {name} {fullname} {reg} {attendance} {section} {mentor} {date} {time} {venue} {link}</label>
+      <textarea id="tplText">${esc(t.text)}</textarea>
+      <div style="display:flex;gap:8px;margin-top:6px"><button class="btn small" id="saveTpl">Save template</button><button class="btn small" id="newTpl">+ New template</button></div>
+      <div class="two" style="gap:10px">
+        ${['mentor', 'date', 'time', 'venue', 'link'].map(k => `<div><label class="l">{${k}}</label><input class="f" data-var="${k}" value="${esc(msg.vars[k])}"></div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">3. Preview</h2>
+      <div style="white-space:pre-wrap;background:#e7f8e9;border-radius:10px;padding:12px;font-size:13.5px">${esc(preview)}</div>
+      <h2>4. Send</h2>
+      <div class="note">WhatsApp opens in one tab with the message already typed. You press <b>Send</b> (Enter), then click <b>Next</b>. Sending one by one like this keeps your number safe from WhatsApp spam bans.</div>
+      <div style="display:flex;gap:8px;margin:12px 0"><button class="btn primary" id="startQ">▶ Start queue</button><button class="btn" id="nextQ" ${msg.queue.length ? '' : 'disabled'}>Next ⏭</button></div>
+      <ul class="queue" style="list-style:none;padding:0;margin:0">${msg.queue.map((q, i) => `<li class="${q.sent ? 'sent' : ''} ${i === msg.idx ? 'cur' : ''}"><span style="width:18px">${q.sent ? '✓' : i === msg.idx ? '▶' : ''}</span><span style="flex:1">${esc(q.name)}</span><span style="color:var(--mute)">${esc(q.addr || 'no contact')}</span><button class="btn small" data-qi="${i}">Open</button></li>`).join('')}</ul>
+    </div>
+  </div>`;
+  $('#to').value = msg.to; $('#channel').value = msg.channel;
+  $('#to').onchange = e => { msg.to = e.target.value; msg.queue = []; renderMessage(); };
+  $('#channel').onchange = e => { msg.channel = e.target.value; msg.queue = []; renderMessage(); };
+  $('#tpl').onchange = e => { msg.tpl = e.target.value; renderMessage(); };
+  document.querySelectorAll('[data-var]').forEach(i => i.onchange = () => { msg.vars[i.dataset.var] = i.value; if (i.dataset.var === 'mentor') { db.settings.mentorName = i.value; save(); } renderMessage(); });
+  $('#tplText').onchange = e => { t.text = e.target.value; };
+  $('#saveTpl').onclick = () => { t.text = $('#tplText').value; save(); toast('Template saved'); renderMessage(); };
+  $('#newTpl').onclick = () => { const n = prompt('Template name?'); if (!n) return; const id = 'c' + Date.now(); db.templates.push({ id, name: n, text: 'Hi {name}, ' }); msg.tpl = id; save(); renderMessage(); };
+  document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+    const k = b.dataset.pick;
+    if (k === 'clear') selected.clear();
+    else all().filter(s => k === 'fresher' || k === 'placement' ? group(s) === k : FILTERS[k][1](s)).forEach(s => selected.add(s.reg));
+    msg.queue = []; renderMessage();
+  });
+  $('#startQ').onclick = () => {
+    if (!recips.length) return toast('Pick recipients first');
+    const text = $('#tplText').value;
+    if (msg.channel === 'emailbcc') {
+      const mails = recips.map(s => target(s).email).filter(Boolean);
+      if (!mails.length) return toast('No email addresses found');
+      const body = fill(text, { name: 'Student' }).replace(/Hi Student,?\s*/, 'Dear students,\n');
+      location.href = 'mailto:?bcc=' + encodeURIComponent(mails.join(',')) + '&subject=' + encodeURIComponent(db.templates.find(x => x.id === msg.tpl).name) + '&body=' + encodeURIComponent(body);
+      return;
+    }
+    msg.queue = recips.map(s => { const tg = target(s); return { reg: s.reg, name: s.name, addr: msg.channel === 'whatsapp' ? tg.phone : tg.email, text: fill(text, s), sent: false }; });
+    msg.idx = 0; openQ(0); renderMessage();
+  };
+  $('#nextQ').onclick = () => { if (msg.queue[msg.idx]) msg.queue[msg.idx].sent = true; let i = msg.idx + 1; while (i < msg.queue.length && !msg.queue[i].addr) i++; if (i >= msg.queue.length) { toast('Queue finished 🎉'); logSend(); msg.idx = msg.queue.length; renderMessage(); return; } msg.idx = i; openQ(i); renderMessage(); };
+  document.querySelectorAll('[data-qi]').forEach(b => b.onclick = () => { msg.idx = +b.dataset.qi; openQ(msg.idx); renderMessage(); });
+}
+function openQ(i) {
+  const q = msg.queue[i]; if (!q) return;
+  if (!q.addr) { toast('No contact for ' + q.name + ' — skipping'); return; }
+  if (msg.channel === 'whatsapp') window.open(waLink(q.addr, q.text), 'wa');
+  else window.open('mailto:' + encodeURIComponent(q.addr) + '?subject=' + encodeURIComponent(db.templates.find(x => x.id === msg.tpl).name) + '&body=' + encodeURIComponent(q.text), '_self');
+}
+function logSend() { db.log.unshift({ at: Date.now(), tpl: msg.tpl, channel: msg.channel, n: msg.queue.filter(q => q.sent).length }); db.log = db.log.slice(0, 50); save(); }
+
+// ---------------- settings / data ----------------
+function renderSettings() {
+  $('#main').innerHTML = `
+  <div class="two">
+    <div class="card"><h2 style="margin-top:0">Sync from UMS</h2>${syncSteps()}</div>
+    <div class="card">
+      <h2 style="margin-top:0">Backup &amp; move to another computer</h2>
+      <p style="color:var(--mute)">Data is stored only in this browser. Export a backup file to keep it safe or open it on another device.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="expJson">⬇ Export backup (.json)</button>
+      <label class="btn">⬆ Import backup<input type="file" id="impJson" accept=".json" hidden></label>
+      <button class="btn" id="expAll">⬇ All students CSV</button></div>
+      <h2>Grouping</h2>
+      <label class="l">Mentoring types counted as <b>Placement</b> (comma separated)</label><input class="f" id="pt" value="${esc(db.settings.placementTypes.join(', '))}">
+      <label class="l">Mentoring types counted as <b>Fresher</b></label><input class="f" id="ft" value="${esc(db.settings.fresherTypes.join(', '))}">
+      <h2>Message log</h2>
+      <div style="font-size:12.5px;color:var(--mute)">${db.log.map(l => `${fmtDate(l.at)} · ${esc(l.tpl)} · ${esc(l.channel)} · ${l.n} sent`).join('<br>') || 'Nothing sent yet.'}</div>
+      <h2>Danger zone</h2>
+      <button class="btn" id="wipe" style="color:var(--bad)">Delete all data from this browser</button>
+    </div>
+  </div>`;
+  initBookmarklet();
+  $('#expJson').onclick = () => download('mentee-hub-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(db), 'application/json');
+  $('#impJson').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { const d = JSON.parse(t); if (!d.students) throw 0; db = d; save(); toast('Backup imported'); render(); }).catch(() => toast('Not a valid backup file')); };
+  $('#expAll').onclick = () => exportCSV(all(), 'all');
+  $('#pt').onchange = e => { db.settings.placementTypes = e.target.value.split(',').map(s => s.trim()).filter(Boolean); save(); };
+  $('#ft').onchange = e => { db.settings.fresherTypes = e.target.value.split(',').map(s => s.trim()).filter(Boolean); save(); };
+  $('#wipe').onclick = () => { if (confirm('Delete all mentee data, notes and templates from this browser?')) { localStorage.removeItem(KEY); db = load(); db.templates = DEFAULT_TEMPLATES.slice(); render(); } };
+}
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); }
+function exportCSV(rows, kind) {
+  const h = ['Reg', 'Name', 'Type', 'Section', 'Program', 'Phone', 'Email', 'Father', 'Father phone', 'Mother phone', 'Attendance %', 'Classes attended', 'Classes delivered', 'CGPA', '10th %', '12th %', 'Fee balance', 'Placed', 'Company', 'Meetings', 'Notes', 'Updated'];
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = rows.map(s => { const c = s.attendance && s.attendance.currentTerm; const off = s.placement && s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status)); return [s.reg, s.name, group(s), s.section, s.program, s.phone, s.email, s.father && s.father.name, s.father && s.father.phone, s.mother && s.mother.phone, att(s), c && c.attended, c && c.delivered, s.cgpa, s.tenth, s.twelfth, s.feeBalance, s.placement ? (s.placement.placed ? 'Yes' : 'No') : '', off && off.company, s.meetingStatus, db.notes[s.reg], s.syncedAt ? new Date(s.syncedAt).toLocaleString('en-IN') : ''].map(q).join(','); });
+  download('mentees-' + kind + '-' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + [h.map(q).join(',')].concat(lines).join('\n'), 'text/csv');
+}
+
+// ---------------- bookmarklet + live sync bridge ----------------
+let bmHref = null;
+async function initBookmarklet() {
+  const a = document.getElementById('bmLink'); if (!a) return;
+  if (!bmHref) {
+    try {
+      const src = await fetch('sync.js', { cache: 'no-store' }).then(r => r.text());
+      bmHref = 'javascript:' + encodeURIComponent(src.replace(/\/\*[\s\S]*?\*\//, '').replace(/^\s*\/\/.*$/gm, '').replace('__SITE__', SITE).replace(/\n\s*/g, '\n'));
+    } catch (e) { a.textContent = 'Could not load sync script'; return; }
+  }
+  a.href = bmHref; a.onclick = e => { e.preventDefault(); toast('Drag this button to your bookmarks bar.'); };
+}
+window.addEventListener('message', e => {
+  if (!ALLOWED.includes(e.origin) || !e.data || typeof e.data !== 'object') return;
+  const d = e.data;
+  if (d.mh === 'ping') {
+    const regs = Object.keys(db.students);
+    e.source.postMessage({ mh: 'hello', regs }, e.origin);
+    return;
+  }
+  if (d.mh !== 'data') return;
+  if (d.kind === 'menteeList' && Array.isArray(d.list)) {
+    const keep = new Set(d.list.map(x => String(x.reg)));
+    for (const r of Object.keys(db.students)) if (!keep.has(r)) delete db.students[r];
+    d.list.forEach(x => { const r = String(x.reg); db.students[r] = Object.assign(db.students[r] || {}, clean(x), { reg: r }); });
+    db.lastList = d.at; save(); toast(d.list.length + ' mentees loaded from UMS. Now run the bookmark on ERP Student Academic Details.'); render();
+  } else if (d.kind === 'student' && d.student && d.student.reg) {
+    const r = String(d.student.reg);
+    if (!db.students[r]) return; // only accept known mentees
+    const keepFields = { mentoringType: db.students[r].mentoringType, meetingStatus: db.students[r].meetingStatus };
+    db.students[r] = Object.assign(db.students[r], clean(d.student), keepFields);
+    db.lastSync = Date.now(); save(); throttledRender(); $('#syncPill').textContent = 'Syncing… ' + db.students[r].name;
+  } else if (d.kind === 'syncDone') {
+    db.lastSync = d.at; save(); render();
+    toast('Sync finished: ' + (d.done - d.failed.length) + ' updated' + (d.failed.length ? ', ' + d.failed.length + ' failed' : ''));
+  }
+});
+// deep-copy and drop empty values so a blank field from one page never wipes good data from another
+function clean(o) { const c = JSON.parse(JSON.stringify(o)); for (const k of Object.keys(c)) if (c[k] === '' || c[k] == null) delete c[k]; return c; }
+let rt = null; function throttledRender() { if (rt) return; rt = setTimeout(() => { rt = null; if (!$('#drawer').classList.contains('open')) render(); }, 1200); }
+
+$('#fetchBtn').onclick = () => {
+  const has = all().length;
+  $('#modalBox').innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-size:18px">Fetch latest data from UMS</h2><button class="btn small" onclick="$('#modal').classList.remove('open')">✕</button></div>
+    ${syncSteps()}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${has ? `<a class="btn primary" href="https://erp.lpu.in/dashboard/staff/examination/masters/studentacademicdetails" target="_blank" rel="noopener">Refresh details (open ERP) ↗</a>` : ''}
+      <a class="btn ${has ? '' : 'primary'}" href="https://ums.lpu.in/lpuums/frmStudentCounselling.aspx" target="_blank" rel="noopener">Update mentee list (open UMS) ↗</a>
+    </div>
+    <p style="color:var(--mute);font-size:12.5px;margin-top:14px">Why a bookmark? UMS only lets your own logged-in browser read student data, so the bookmark runs inside your UMS tab and passes the data straight to this page. No password is stored and no data leaves your computer.</p>`;
+  $('#modal').classList.add('open'); initBookmarklet();
+};
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').classList.remove('open'); });
+if (location.hash === '#bridge') history.replaceState(null, '', location.pathname);
+window.name = 'menteehub';
+render(); initBookmarklet();
+</script>
+</body>
+</html>
