@@ -127,7 +127,25 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const fmtDate = t => t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 const inr = n => n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN');
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500); }
+// ---- assigned placement list (from the department's Placement Master sheet) ----
+const assignedMap = () => { const a = db.settings.assigned; return a && a.list && a.list.length ? new Map(a.list.map(x => [String(x.reg), x])) : null; };
+function parseAssigned(text) {
+  return text.split(/\r?\n/).map(l => l.split(/\t|,/).map(s => s.trim())).filter(c => /^\d{8}$/.test(c[0]))
+    .map(c => ({ reg: c[0], name: c[1] || '', sheetStatus: c[2] || '', sheetCompany: c[3] || '' }));
+}
+// make the placement group exactly the assigned list: add missing, rename from sheet, drop the rest
+function applyAssigned() {
+  const A = assignedMap(); if (!A) return;
+  for (const [reg, s] of Object.entries(db.students)) if (group(s) === 'placement' && !A.has(reg)) delete db.students[reg];
+  for (const [reg, a] of A) {
+    const s = db.students[reg] || (db.students[reg] = { reg });
+    s.name = a.name || s.name; s.assigned = true; s.mentoringType = 'Placement (assigned)';
+    s.sheetStatus = a.sheetStatus; s.sheetCompany = a.sheetCompany;
+  }
+}
 function group(s) {
+  const A = assignedMap();
+  if (A && A.has(String(s.reg))) return 'placement';
   const t = (s.mentoringType || '').toLowerCase();
   if (db.settings.placementTypes.some(x => t.includes(x.toLowerCase()))) return 'placement';
   if (db.settings.fresherTypes.some(x => t.includes(x.toLowerCase()))) return 'fresher';
@@ -168,7 +186,7 @@ function renderOverview() {
   const P = S.filter(s => group(s) === 'placement'), F = S.filter(s => group(s) === 'fresher');
   const low = S.filter(s => { const a = att(s); return a != null && a < LOW_ATT; });
   const fee = S.filter(s => s.feeBalance > 10000);
-  const placed = P.filter(s => s.placement && s.placement.placed);
+  const placed = P.filter(isPlaced);
   const pend = F.filter(s => /schedule|pending/i.test(s.meetingStatus || ''));
   const stat = (n, l, cls, v, f) => `<div class="card stat ${cls}" data-go="${v}" data-f="${f}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   const alerts = S.filter(s => flags(s).length).sort((a, b) => (att(a) ?? 999) - (att(b) ?? 999));
@@ -218,12 +236,21 @@ const COLS = {
   cgpa: ['CGPA', s => s.cgpa ? s.cgpa.toFixed(2) : '—', s => s.cgpa || 0],
   marks12: ['10th / 12th', s => `${s.tenth ?? '—'} / ${s.twelfth ?? '—'}`, s => s.twelfth || 0],
   fee: ['Fee balance', s => s.feeBalance == null ? '—' : `<span class="${s.feeBalance > 10000 ? 'tag warn' : ''}">${inr(s.feeBalance)}</span>`, s => s.feeBalance || 0],
-  placement: ['Placement', s => !s.placement ? '—' : s.placement.placed ? `<span class="tag ok">Placed</span> ${esc((s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status)) || {}).company || '')}` : '<span class="tag mute">Not yet</span>', s => s.placement && s.placement.placed ? 1 : 0],
+  placement: ['Placement', s => placementCell(s), s => isPlaced(s) ? 1 : 0],
   meeting: ['Meetings', s => esc(s.meetingStatus || '—'), s => s.meetingStatus || ''],
   flags: ['Alerts', s => flags(s).map(f => `<span class="tag ${f[0]}">${f[1]}</span>`).join(' '), s => flags(s).length],
   synced: ['Updated', s => s.syncedAt ? fmtDate(s.syncedAt) : '<span class="tag warn">list only</span>', s => s.syncedAt || 0]
 };
 
+// placed if ERP says so, or the Placement Master sheet says Placed
+function isPlaced(s) { return !!((s.placement && s.placement.placed) || /^placed/i.test(s.sheetStatus || '')); }
+function placementCell(s) {
+  const erp = s.placement && s.placement.offers && s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status));
+  if (erp) return `<span class="tag ok">Placed</span> ${esc(erp.company)}`;
+  if (/^placed/i.test(s.sheetStatus || '')) return `<span class="tag ok">Placed</span> ${esc(s.sheetCompany || '')} <span style="color:var(--mute);font-size:11px">(sheet)</span>`;
+  if (/intern/i.test(s.sheetStatus || '')) return `<span class="tag warn">Internship</span> ${esc(s.sheetCompany || '')}`;
+  return s.placement || s.sheetStatus ? '<span class="tag mute">Not yet</span>' : '—';
+}
 function table(rows, cols, st, kind) {
   return `<div class="tablewrap"><table><thead><tr>${kind ? '<th style="width:28px"><input type="checkbox" data-allsel></th>' : ''}${cols.map(c => `<th data-sort="${c}">${COLS[c][0]}${st && st.sort === c ? (st.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(s => `<tr data-reg="${esc(s.reg)}">${kind ? `<td onclick="event.stopPropagation()"><input type="checkbox" data-sel="${esc(s.reg)}" ${selected.has(s.reg) ? 'checked' : ''}></td>` : ''}${cols.map(c => `<td class="${['att', 'cgpa', 'fee', 'classes'].includes(c) ? 'num' : ''}">${COLS[c][1](s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -235,8 +262,8 @@ const FILTERS = {
   '': ['All', () => true],
   low: ['Attendance < 75%', s => { const a = att(s); return a != null && a < LOW_ATT; }],
   fee: ['Fee due', s => s.feeBalance > 10000],
-  placed: ['Placed', s => s.placement && s.placement.placed],
-  notplaced: ['Not placed', s => s.placement && !s.placement.placed],
+  placed: ['Placed', s => isPlaced(s)],
+  notplaced: ['Not placed', s => !isPlaced(s)],
   meeting: ['Meeting pending', s => /schedule|pending/i.test(s.meetingStatus || '')],
   stale: ['Not synced', s => !s.syncedAt]
 };
@@ -298,7 +325,8 @@ function openStudent(reg) {
     </div>
     ${c && c.courses.length ? `<h2>Course-wise attendance (term ${esc(c.term)})</h2><div class="card bars">${c.courses.map(k => `<div class="barrow"><b>${esc(k.code)}</b><div class="t"><i class="${k.pct < LOW_ATT ? 'low' : ''}" style="width:${k.pct || 0}%"></i></div><span>${k.pct}% · ${k.attended}/${k.delivered}</span></div>`).join('')}</div>` : ''}
     ${s.result && s.result.courses.length ? `<h2>Marks ${s.result.term ? '(' + esc(s.result.term) + ')' : ''}</h2><div class="tablewrap"><table><tr><th>Course</th><th>Total</th><th>ETT</th></tr>${s.result.courses.map(r => `<tr><td>${esc(r.code)} · ${esc(r.name)}</td><td>${esc(r.total)}</td><td>${esc(r.ett)}</td></tr>`).join('')}</table></div>` : ''}
-    ${s.placement && s.placement.offers.length ? `<h2>Placement</h2><div class="card">${s.placement.offers.map(o => `<div><span class="tag ${/PLACED|SELECTED/i.test(o.status) ? 'ok' : 'mute'}">${esc(o.status)}</span> <b>${esc(o.company)}</b> <span style="color:var(--mute)">${esc(o.date)}</span></div>`).join('')}</div>` : ''}
+    ${s.sheetStatus ? `<h2>Placement Master sheet</h2><div class="card">${placementCell(s)} <span style="color:var(--mute)">· status in sheet: ${esc(s.sheetStatus)}</span></div>` : ''}
+    ${s.placement && s.placement.offers.length ? `<h2>Placement (ERP)</h2><div class="card">${s.placement.offers.map(o => `<div><span class="tag ${/PLACED|SELECTED/i.test(o.status) ? 'ok' : 'mute'}">${esc(o.status)}</span> <b>${esc(o.company)}</b> <span style="color:var(--mute)">${esc(o.date)}</span></div>`).join('')}</div>` : ''}
     <h2>My notes (private, this browser)</h2>
     <textarea id="noteBox" placeholder="Meeting notes, counselling remarks…">${esc(db.notes[reg] || '')}</textarea>
     <div style="margin-top:8px;display:flex;gap:8px"><button class="btn primary small" id="saveNote">Save note</button>
@@ -415,6 +443,10 @@ function renderSettings() {
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="expJson">⬇ Export backup (.json)</button>
       <label class="btn">⬆ Import backup<input type="file" id="impJson" accept=".json" hidden></label>
       <button class="btn" id="expAll">⬇ All students CSV</button></div>
+      <h2>Assigned placement mentees</h2>
+      <p style="color:var(--mute);font-size:12.5px;margin:0 0 6px">Paste from the Placement Master sheet, one per line: <code>RegNo, Name, Status, Company</code>. Only these students are kept as placement mentees; names come from here, phone and other details from UMS.</p>
+      <textarea id="assignedBox" style="min-height:140px;font-family:ui-monospace,monospace;font-size:12px">${esc(((db.settings.assigned || {}).list || []).map(x => [x.reg, x.name, x.sheetStatus, x.sheetCompany].join(', ')).join('\n'))}</textarea>
+      <div style="display:flex;gap:8px;margin-top:6px;align-items:center"><button class="btn primary small" id="applyAssigned">Apply list</button><button class="btn small" id="clearAssigned">Clear (use UMS list)</button><span style="color:var(--mute);font-size:12px">${db.settings.assigned ? (db.settings.assigned.list.length + ' assigned · updated ' + fmtDate(db.settings.assigned.at)) : 'Not set'}</span></div>
       <h2>Grouping</h2>
       <label class="l">Mentoring types counted as <b>Placement</b> (comma separated)</label><input class="f" id="pt" value="${esc(db.settings.placementTypes.join(', '))}">
       <label class="l">Mentoring types counted as <b>Fresher</b></label><input class="f" id="ft" value="${esc(db.settings.fresherTypes.join(', '))}">
@@ -428,6 +460,15 @@ function renderSettings() {
   $('#expJson').onclick = () => download('mentee-hub-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(db), 'application/json');
   $('#impJson').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { const d = JSON.parse(t); if (!d.students) throw 0; db = d; save(); toast('Backup imported'); render(); }).catch(() => toast('Not a valid backup file')); };
   $('#expAll').onclick = () => exportCSV(all(), 'all');
+  $('#applyAssigned').onclick = () => {
+    const list = parseAssigned($('#assignedBox').value);
+    if (!list.length) return toast('No valid rows found (need an 8-digit reg no at the start of each line)');
+    const before = all().filter(s => group(s) === 'placement').length;
+    db.settings.assigned = { list, at: Date.now(), source: 'Placement Master 3D08' };
+    applyAssigned(); save();
+    toast(list.length + ' assigned placement mentees applied (was ' + before + '). Run ERP sync to fill phone & details for new ones.'); render();
+  };
+  $('#clearAssigned').onclick = () => { if (!confirm('Stop using the assigned list? Placement mentees will come from the UMS list again on next sync.')) return; delete db.settings.assigned; Object.values(db.students).forEach(s => { delete s.assigned; }); save(); render(); };
   $('#pt').onchange = e => { db.settings.placementTypes = e.target.value.split(',').map(s => s.trim()).filter(Boolean); save(); };
   $('#ft').onchange = e => { db.settings.fresherTypes = e.target.value.split(',').map(s => s.trim()).filter(Boolean); save(); };
   $('#wipe').onclick = () => { if (confirm('Delete all mentee data, notes and templates from this browser?')) { localStorage.removeItem(KEY); db = load(); db.templates = DEFAULT_TEMPLATES.slice(); render(); } };
@@ -436,7 +477,7 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 function exportCSV(rows, kind) {
   const h = ['Reg', 'Name', 'Type', 'Section', 'Program', 'Phone', 'Email', 'Father', 'Father phone', 'Mother phone', 'Attendance %', 'Classes attended', 'Classes delivered', 'CGPA', '10th %', '12th %', 'Fee balance', 'Placed', 'Company', 'Meetings', 'Notes', 'Updated'];
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const lines = rows.map(s => { const c = s.attendance && s.attendance.currentTerm; const off = s.placement && s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status)); return [s.reg, s.name, group(s), s.section, s.program, s.phone, s.email, s.father && s.father.name, s.father && s.father.phone, s.mother && s.mother.phone, att(s), c && c.attended, c && c.delivered, s.cgpa, s.tenth, s.twelfth, s.feeBalance, s.placement ? (s.placement.placed ? 'Yes' : 'No') : '', off && off.company, s.meetingStatus, db.notes[s.reg], s.syncedAt ? new Date(s.syncedAt).toLocaleString('en-IN') : ''].map(q).join(','); });
+  const lines = rows.map(s => { const c = s.attendance && s.attendance.currentTerm; const off = s.placement && s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status)); return [s.reg, s.name, group(s), s.section, s.program, s.phone, s.email, s.father && s.father.name, s.father && s.father.phone, s.mother && s.mother.phone, att(s), c && c.attended, c && c.delivered, s.cgpa, s.tenth, s.twelfth, s.feeBalance, isPlaced(s) ? 'Yes' : 'No', (off && off.company) || s.sheetCompany, s.meetingStatus, db.notes[s.reg], s.syncedAt ? new Date(s.syncedAt).toLocaleString('en-IN') : ''].map(q).join(','); });
   download('mentees-' + kind + '-' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + [h.map(q).join(',')].concat(lines).join('\n'), 'text/csv');
 }
 
@@ -463,13 +504,16 @@ window.addEventListener('message', e => {
   if (d.mh !== 'data') return;
   if (d.kind === 'menteeList' && Array.isArray(d.list)) {
     const keep = new Set(d.list.map(x => String(x.reg)));
-    for (const r of Object.keys(db.students)) if (!keep.has(r)) delete db.students[r];
+    const A = assignedMap();
+    for (const r of Object.keys(db.students)) if (!keep.has(r) && !(A && A.has(r))) delete db.students[r];
     d.list.forEach(x => { const r = String(x.reg); db.students[r] = Object.assign(db.students[r] || {}, clean(x), { reg: r }); });
-    db.lastList = d.at; save(); toast(d.list.length + ' mentees loaded from UMS. Now run the bookmark on ERP Student Academic Details.'); render();
+    applyAssigned();
+    db.lastList = d.at; save(); toast(all().length + ' mentees ready' + (A ? ' (placement = your assigned list)' : '') + '. Now run the bookmark on ERP Student Academic Details.'); render();
   } else if (d.kind === 'student' && d.student && d.student.reg) {
     const r = String(d.student.reg);
     if (!db.students[r]) return; // only accept known mentees
     const keepFields = { mentoringType: db.students[r].mentoringType, meetingStatus: db.students[r].meetingStatus };
+    if (db.students[r].assigned && db.students[r].name) keepFields.name = db.students[r].name; // sheet name wins
     db.students[r] = Object.assign(db.students[r], clean(d.student), keepFields);
     db.lastSync = Date.now(); save(); throttledRender(); $('#syncPill').textContent = 'Syncing… ' + db.students[r].name;
   } else if (d.kind === 'syncDone') {
