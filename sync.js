@@ -20,7 +20,8 @@
   const bar = p => (box.querySelector('#mh-bar').style.width = Math.round(p * 100) + '%');
 
   // ---------- connect to the Mentee Hub tab ----------
-  const win = window.open(SITE + '#bridge', 'menteehub');
+  // separate popup window so this UMS/ERP tab stays visible (background tabs get throttled by Chrome)
+  const win = window.open(SITE + '#bridge', 'menteehub', 'popup,width=1150,height=820,left=40,top=40');
   if (!win) { say('Popup blocked. Allow popups for this site and click the bookmark again.'); return; }
   let hello = null;
   const onMsg = e => { if (e.origin === SITE_ORIGIN && e.data && e.data.mh === 'hello') hello = e.data; };

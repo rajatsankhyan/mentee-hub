@@ -493,6 +493,8 @@ $('#fetchBtn').onclick = () => {
   $('#modal').classList.add('open'); initBookmarklet();
 };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').classList.remove('open'); });
+// keep every open Mentee Hub tab in step with the one receiving the sync
+window.addEventListener('storage', e => { if (e.key === KEY) { db = load(); if (!db.templates) db.templates = DEFAULT_TEMPLATES.slice(); throttledRender(); } });
 if (location.hash === '#bridge') history.replaceState(null, '', location.pathname);
 window.name = 'menteehub';
 render(); initBookmarklet();
