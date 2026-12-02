@@ -71,6 +71,13 @@ label.l{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 4px}
 .barrow .t{height:8px;background:#eeeae2;border-radius:4px;overflow:hidden}
 .barrow .t i{display:block;height:100%;background:var(--ok)}
 .barrow .t i.low{background:var(--bad)}
+.todo{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line)}
+.todo:last-child{border-bottom:0}
+.todo.done .tt{text-decoration:line-through;color:var(--mute)}
+.todo .tt{font-weight:600}
+.todo .meta{font-size:12px;color:var(--mute);margin-top:2px}
+.prio-high{border-left:4px solid var(--bad)} .prio-med{border-left:4px solid var(--warn)} .prio-low{border-left:4px solid #cfcabe}
+.report{background:var(--bad-soft);border:1px solid #f3c4c4;border-radius:var(--r);padding:14px 16px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:50}
 </style>
 </head>
@@ -78,7 +85,8 @@ label.l{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 4px}
 <header>
   <h1>Mentee <span>Hub</span></h1>
   <nav id="nav">
-    <button data-v="overview" class="on">Overview</button>
+    <button data-v="today" class="on">Today</button>
+    <button data-v="overview">Overview</button>
     <button data-v="placement">Placement mentees</button>
     <button data-v="fresher">Fresher mentees</button>
     <button data-v="message">Send messages</button>
@@ -106,7 +114,7 @@ const LOW_ATT = 75;
 let db = load();
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.students) return d; } catch (e) {}
-  return { students: {}, lastList: null, lastSync: null, notes: {}, log: [], templates: null, settings: { placementTypes: ['Appointment Based'], fresherTypes: ['FreshmenNov', 'Monthly'] } };
+  return { todos: [], reports: [], students: {}, lastList: null, lastSync: null, notes: {}, log: [], templates: null, settings: { placementTypes: ['Appointment Based'], fresherTypes: ['FreshmenNov', 'Monthly'] } };
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Could not save in browser storage: ' + e.message); } }
 
@@ -166,7 +174,7 @@ const flags = s => {
 function attClass(a) { return a == null ? 'mute' : a < LOW_ATT ? 'bad' : a < 85 ? 'warn' : 'ok'; }
 
 // ---------------- views ----------------
-let view = 'overview';
+let view = 'today';
 const state = { placement: { q: '', f: '', sort: 'name', dir: 1 }, fresher: { q: '', f: '', sort: 'name', dir: 1 } };
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.v); });
 function go(v, filter) {
@@ -177,8 +185,73 @@ function go(v, filter) {
 }
 function render() {
   $('#syncPill').textContent = db.lastSync ? 'Last synced ' + fmtDate(db.lastSync) : 'Never synced';
-  ({ overview: renderOverview, placement: () => renderList('placement'), fresher: () => renderList('fresher'), message: renderMessage, settings: renderSettings })[view]();
+  ({ today: renderToday, overview: renderOverview, placement: () => renderList('placement'), fresher: () => renderList('fresher'), message: renderMessage, settings: renderSettings })[view]();
 }
+
+// ---------------- Today: daily to-dos from the scheduled scans ----------------
+if (!db.todos) db.todos = [];
+if (!db.reports) db.reports = [];
+const PRIO = { high: 0, med: 1, low: 2 };
+const SRC_ICON = { Email: '✉', UMS: '🏫', DPR: '📝', OBP: '📊', Exam: '🧾', Mentee: '🎓', Sheet: '📄', Message: '💬', Other: '•' };
+function todoRow(t) {
+  return `<div class="todo prio-${t.priority || 'med'} ${t.status === 'done' ? 'done' : ''}" style="padding-left:10px">
+    <input type="checkbox" data-todo="${esc(t.id)}" ${t.status === 'done' ? 'checked' : ''}>
+    <div><div class="tt">${SRC_ICON[t.source] || '•'} ${esc(t.title)}</div>
+      <div class="meta">${esc(t.source || '')}${t.due ? ' · due ' + esc(t.due) : ''}${t.carried ? ' · <b style="color:var(--bad)">pending since ' + esc(t.carried) + '</b>' : ''}${t.detail ? ' · ' + esc(t.detail) : ''}</div></div>
+    <div style="display:flex;gap:6px">${t.link ? `<a class="btn small" href="${esc(t.link)}" target="_blank" rel="noopener">Open ↗</a>` : ''}</div>
+  </div>`;
+}
+function renderToday() {
+  db.todos = db.todos || []; db.reports = db.reports || [];
+  const open = db.todos.filter(t => t.status !== 'done' && t.kind !== 'auto' && t.kind !== 'approve').sort((a, b) => (PRIO[a.priority] ?? 1) - (PRIO[b.priority] ?? 1));
+  const doneToday = db.todos.filter(t => t.status === 'done' && t.kind !== 'auto' && t.kind !== 'approve');
+  const auto = db.todos.filter(t => t.kind === 'auto');
+  const approve = db.todos.filter(t => t.kind === 'approve' && t.status !== 'done');
+  const lastEod = db.reports.filter(r => r.kind === 'eod').slice(-1)[0];
+  const lastScan = db.reports.filter(r => r.kind === 'morning').slice(-1)[0];
+  const hi = open.filter(t => t.priority === 'high').length;
+  $('#main').innerHTML = `
+    <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <h2 style="font-size:20px;margin:0">Today's work</h2>
+      <span style="color:var(--mute)">${lastScan ? 'Last scan ' + fmtDate(lastScan.at) + ' · ' + esc(lastScan.summary || '') : 'No scan yet — the 9:05 AM scan fills this list (Mon–Sat).'}</span>
+    </div>
+    ${lastEod && lastEod.pending && lastEod.pending.length ? `<div class="report" style="margin-top:14px"><b>⚠ Pending from ${esc(lastEod.date)} (end-of-day report)</b>
+      <ul style="margin:6px 0 0;padding-left:18px">${lastEod.pending.map(p => `<li><b>${esc(p.priority === 'high' ? 'HIGH' : p.priority || '')}</b> ${esc(p.title)}${p.link ? ` — <a href="${esc(p.link)}" target="_blank" rel="noopener">open</a>` : ''}</li>`).join('')}</ul>
+      ${lastEod.note ? `<div style="margin-top:6px">${esc(lastEod.note)}</div>` : ''}</div>` : ''}
+    <div class="grid stats" style="margin-top:14px">
+      <div class="card stat ${hi ? 'bad' : 'ok'}"><div class="n">${hi}</div><div class="l">High priority open</div></div>
+      <div class="card stat"><div class="n">${open.length}</div><div class="l">Open tasks</div></div>
+      <div class="card stat ok"><div class="n">${auto.length}</div><div class="l">Done automatically</div></div>
+      <div class="card stat ${approve.length ? 'warn' : 'ok'}"><div class="n">${approve.length}</div><div class="l">Messages waiting for you</div></div>
+    </div>
+    <h2>To do (${open.length})</h2>
+    <div class="card" style="padding:4px 12px">${open.length ? open.map(todoRow).join('') : '<div class="empty">Nothing open. 🎉</div>'}</div>
+    ${approve.length ? `<h2>💬 Messages ready — needs your OK to send</h2><div class="card" style="padding:4px 12px">${approve.map(t => `<div class="todo prio-med" style="padding-left:10px"><input type="checkbox" data-todo="${esc(t.id)}"><div><div class="tt">${esc(t.title)}</div><div class="meta">${esc(t.detail || '')}</div></div><div style="display:flex;gap:6px">${t.link ? `<a class="btn small primary" href="${esc(t.link)}" target="wa" rel="noopener">Review &amp; send ↗</a>` : ''}${t.recipients ? `<button class="btn small" data-q="${esc(t.id)}">Queue in Send messages</button>` : ''}</div></div>`).join('')}</div>` : ''}
+    ${auto.length ? `<h2>✅ Done automatically today</h2><div class="card" style="padding:4px 12px">${auto.map(t => `<div class="todo done" style="padding-left:10px"><span>✓</span><div><div class="tt" style="text-decoration:none;color:var(--ink)">${esc(t.title)}</div><div class="meta">${esc(t.detail || '')}</div></div><div>${t.link ? `<a class="btn small" href="${esc(t.link)}" target="_blank" rel="noopener">View ↗</a>` : ''}</div></div>`).join('')}</div>` : ''}
+    ${doneToday.length ? `<h2>Completed (${doneToday.length})</h2><div class="card" style="padding:4px 12px">${doneToday.map(todoRow).join('')}</div>` : ''}
+    <h2>Add your own task</h2>
+    <div class="toolbar"><input type="search" id="newTodo" placeholder="e.g. Upload ETP marks for K4RGC0405" style="min-width:360px"><select id="newPrio"><option value="high">High</option><option value="med" selected>Medium</option><option value="low">Low</option></select><button class="btn" id="addTodo">Add</button></div>`;
+  document.querySelectorAll('[data-todo]').forEach(cb => cb.onchange = () => { const t = db.todos.find(x => x.id === cb.dataset.todo); if (t) { t.status = cb.checked ? 'done' : 'open'; t.doneAt = cb.checked ? Date.now() : null; save(); renderToday(); } });
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const t = db.todos.find(x => x.id === b.dataset.q); selected.clear(); (t.recipients || []).forEach(r => db.students[r] && selected.add(r)); if (t.message) { msg.tpl = 'auto_' + t.id; if (!db.templates.find(x => x.id === msg.tpl)) db.templates.push({ id: msg.tpl, name: t.title.slice(0, 40), text: t.message }); } go('message'); });
+  $('#addTodo').onclick = () => { const v = $('#newTodo').value.trim(); if (!v) return; db.todos.push({ id: 'u' + Date.now(), title: v, priority: $('#newPrio').value, source: 'Other', status: 'open', createdAt: Date.now(), manual: true }); save(); renderToday(); };
+}
+// API used by the scheduled scans (run in this same browser via Claude in Chrome)
+window.MH = {
+  // replace the scan's tasks for today, keeping anything you ticked or added yourself
+  setTodos(list, meta) {
+    db.todos = db.todos || []; db.reports = db.reports || [];
+    const prev = new Map(db.todos.map(t => [t.id, t]));
+    const keepManual = db.todos.filter(t => t.manual && t.status !== 'done');
+    const next = list.map(t => { const p = prev.get(t.id); return Object.assign({ status: 'open', createdAt: Date.now() }, t, p && p.status === 'done' ? { status: 'done', doneAt: p.doneAt } : {}); });
+    db.todos = next.concat(keepManual.filter(m => !next.some(n => n.id === m.id)));
+    db.reports.push(Object.assign({ kind: 'morning', at: Date.now() }, meta || {})); db.reports = db.reports.slice(-60);
+    save(); render(); return { todos: db.todos.length };
+  },
+  addTodos(list) { list.forEach(t => { if (!db.todos.some(x => x.id === t.id)) db.todos.push(Object.assign({ status: 'open', createdAt: Date.now() }, t)); }); save(); render(); return db.todos.length; },
+  addEodReport(r) { db.reports.push(Object.assign({ kind: 'eod', at: Date.now() }, r)); db.reports = db.reports.slice(-60); save(); render(); return true; },
+  state() { return { todos: db.todos, reports: db.reports.slice(-4), students: Object.values(db.students).map(s => ({ reg: s.reg, name: s.name, group: group(s), phone: s.phone, att: att(s), fee: s.feeBalance, placed: isPlaced(s), meeting: s.meetingStatus })) }; },
+  setAssigned(text) { const list = parseAssigned(text); db.settings.assigned = { list, at: Date.now(), source: 'Placement Master 3D08' }; applyAssigned(); save(); render(); return list.length; }
+};
 
 function renderOverview() {
   const S = all();
