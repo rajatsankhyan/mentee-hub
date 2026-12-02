@@ -316,9 +316,10 @@ const COLS = {
 };
 
 // placed if ERP says so, or the Placement Master sheet says Placed
-function isPlaced(s) { return !!((s.placement && s.placement.placed) || /^placed/i.test(s.sheetStatus || '')); }
+function isPlaced(s) { return s.sheetStatus ? /^placed/i.test(s.sheetStatus) : !!(s.placement && s.placement.placed); } // sheet status (kept current by the scans) separates placement from internship
 function placementCell(s) {
   const erp = s.placement && s.placement.offers && s.placement.offers.find(o => /PLACED|SELECTED/i.test(o.status));
+  if (/intern/i.test(s.sheetStatus || '')) return `<span class="tag warn">Internship</span> ${esc(s.sheetCompany || (erp && erp.company) || '')}`;
   if (erp) return `<span class="tag ok">Placed</span> ${esc(erp.company)}`;
   if (/^placed/i.test(s.sheetStatus || '')) return `<span class="tag ok">Placed</span> ${esc(s.sheetCompany || '')} <span style="color:var(--mute);font-size:11px">(sheet)</span>`;
   if (/intern/i.test(s.sheetStatus || '')) return `<span class="tag warn">Internship</span> ${esc(s.sheetCompany || '')}`;
