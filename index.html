@@ -86,6 +86,7 @@ label.l{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 4px}
   <h1>Mentee <span>Hub</span></h1>
   <nav id="nav">
     <button data-v="today" class="on">Today</button>
+    <button data-v="progress">My Progress</button>
     <button data-v="overview">Overview</button>
     <button data-v="placement">Placement mentees</button>
     <button data-v="fresher">Fresher mentees</button>
@@ -185,7 +186,7 @@ function go(v, filter) {
 }
 function render() {
   $('#syncPill').textContent = db.lastSync ? 'Last synced ' + fmtDate(db.lastSync) : 'Never synced';
-  ({ today: renderToday, overview: renderOverview, placement: () => renderList('placement'), fresher: () => renderList('fresher'), message: renderMessage, settings: renderSettings })[view]();
+  ({ today: renderToday, overview: renderOverview, placement: () => renderList('placement'), fresher: () => renderList('fresher'), message: renderMessage, settings: renderSettings, progress: renderProfile })[view]();
 }
 
 // ---------------- Today: daily to-dos from the scheduled scans ----------------
@@ -250,8 +251,139 @@ window.MH = {
   addTodos(list) { list.forEach(t => { if (!db.todos.some(x => x.id === t.id)) db.todos.push(Object.assign({ status: 'open', createdAt: Date.now() }, t)); }); save(); render(); return db.todos.length; },
   addEodReport(r) { db.reports.push(Object.assign({ kind: 'eod', at: Date.now() }, r)); db.reports = db.reports.slice(-60); save(); render(); return true; },
   state() { return { todos: db.todos, reports: db.reports.slice(-4), students: Object.values(db.students).map(s => ({ reg: s.reg, name: s.name, group: group(s), phone: s.phone, att: att(s), fee: s.feeBalance, placed: isPlaced(s), meeting: s.meetingStatus })) }; },
+  setProfile(obj) { const keep = profileData().dsa; db.profile = Object.assign({}, db.profile, obj, { dsa: Object.assign({}, keep, obj.dsa || {}), updatedAt: Date.now() }); save(); render(); return true; },
+  getProfile() { return profileData(); },
   setAssigned(text) { const list = parseAssigned(text); db.settings.assigned = { list, at: Date.now(), source: 'Placement Master 3D08' }; applyAssigned(); save(); render(); return list.length; }
 };
+
+// ---------------- My Profile: faculty portfolio for appraisal & job applications ----------------
+// Data lives only in this browser (db.profile). The scheduled scans fill it with MH.setProfile().
+const DSA_TOPICS = [
+  ['Complexity analysis (Big-O, Θ, Ω)', 'Basics'], ['Arrays & 2-D arrays', 'Linear'], ['Strings & pattern matching', 'Linear'],
+  ['Recursion & backtracking', 'Basics'], ['Singly linked list', 'Linear'], ['Doubly & circular linked list', 'Linear'],
+  ['Stack (array & linked)', 'Linear'], ['Expression conversion & evaluation', 'Linear'], ['Queue, circular queue, deque', 'Linear'],
+  ['Priority queue & heap', 'Non-linear'], ['Binary tree & traversals', 'Non-linear'], ['Binary search tree', 'Non-linear'],
+  ['AVL / balanced trees', 'Non-linear'], ['B-tree / B+ tree', 'Non-linear'], ['Hashing & collision handling', 'Searching'],
+  ['Linear & binary search', 'Searching'], ['Bubble / selection / insertion sort', 'Sorting'], ['Merge sort & quick sort', 'Sorting'],
+  ['Heap sort, counting & radix sort', 'Sorting'], ['Graph representation (matrix / list)', 'Graphs'], ['BFS & DFS', 'Graphs'],
+  ['Shortest path (Dijkstra, Bellman-Ford)', 'Graphs'], ['Minimum spanning tree (Prim, Kruskal)', 'Graphs'], ['Topological sort', 'Graphs'],
+  ['Greedy & divide-and-conquer', 'Paradigms'], ['Dynamic programming basics', 'Paradigms']
+];
+function profileData() { db.profile = db.profile || {}; db.profile.dsa = db.profile.dsa || {}; return db.profile; }
+const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+function meter(v, max, label, cls) { const w = Math.max(0, Math.min(100, max ? v * 100 / max : 0)); return `<div class="barrow" style="grid-template-columns:230px 1fr 60px"><span>${esc(label)}</span><span class="t"><i class="${cls || ''}" style="width:${w}%"></i></span><b style="text-align:right">${esc(v)}</b></div>`; }
+function renderProfile() {
+  const p = profileData();
+  const me = p.me || {};
+  if (!p.updatedAt) {
+    $('#main').innerHTML = `<div class="card" style="max-width:720px;margin:30px auto;padding:28px"><h2 style="margin-top:0;font-size:20px">My Progress</h2>
+      <p style="color:var(--mute)">Your teaching portfolio isn't loaded yet. Ask Claude to "update My Progress" — it reads UMS (feedback, appraisal, attendance, timetable, research, training) in your browser and fills this page. Nothing is uploaded anywhere.</p></div>`;
+    return;
+  }
+  const fb = p.feedback || { params: [] }, fbAvg = fb.params.length ? (fb.params.reduce((s, x) => s + x.rating, 0) / fb.params.length) : null;
+  const ap = p.appraisal || [], apAvg = ap.length ? ap.reduce((s, x) => s + x.rating, 0) / ap.length : null;
+  const at = p.attendance || {}, months = at.months || [];
+  const presentDays = months.reduce((s, m) => s + (m.present || 0), 0), leaveDays = months.reduce((s, m) => s + (m.cl || 0) + (m.other || 0), 0), partial = months.reduce((s, m) => s + (m.partial || 0), 0);
+  const workDays = presentDays + leaveDays + partial;
+  const tr = p.training || { courses: [] };
+  const liveP = all().filter(s => group(s) === 'placement');
+  const offerOf = s => { const o = s.placement && s.placement.offers && s.placement.offers.find(x => /PLACED|SELECTED/i.test(x.status)); return s.sheetCompany || (o && o.company) || ''; };
+  const pl = liveP.length ? { batch: liveP.length + ' placement mentees · live from Mentee Hub data', live: true, list: liveP.map(s => ({ name: s.name, status: /intern/i.test(s.sheetStatus || '') ? 'Internship' : isPlaced(s) ? 'Placed' : 'Not Placed', company: offerOf(s) })) } : (p.placement || { list: [] });
+  const placed = pl.list.filter(x => x.status === 'Placed'), intern = pl.list.filter(x => x.status === 'Internship');
+  const companies = [...new Set(pl.list.filter(x => x.company).flatMap(x => x.company.split(/,\s*/)))];
+  const rs = p.research || {}, teach = p.teaching || { courses: [] }, duties = p.duties || [];
+  const S = all(), mentees = S.length;
+  const dsaDone = DSA_TOPICS.filter(t => p.dsa[t[0]]).length;
+  const fbSorted = fb.params.slice().sort((a, b) => b.rating - a.rating);
+  const apMin = ap.length ? Math.min(...ap.map(a => a.rating)) : 0, apMax = ap.length ? Math.max(...ap.map(a => a.rating)) : 0;
+  const openTodos = (db.todos || []).filter(t => t.status !== 'done' && t.kind !== 'auto');
+  const overdue = openTodos.find(t => /actionable/i.test(t.title || ''));
+  const highlights = [
+    fbAvg != null && `Student feedback ${fbAvg.toFixed(2)} / 5 across ${fb.params.length} parameters, highest in ${fbSorted.slice(0, 2).map(x => x.name + ' (' + x.rating + ')').join(' and ')}`,
+    ap.length && `HOD appraisal ${apMin} to ${apMax} / 10 over ${ap.length} months; latest remark: "${ap[0].strength}"`,
+    pl.list.length && `${placed.length + intern.length} of ${pl.list.length} placement mentees have offers (${placed.length} full-time, ${intern.length} internships)${companies.length ? ', recruiters incl. ' + companies.slice(0, 4).join(', ') : ''}`,
+    tr.hours && `${tr.hours} training hours this year against a ${tr.target}-hour target`,
+    teach.weeklyHours && `${teach.weeklyHours} teaching hours a week: ${(teach.courses || []).map(c => c.code + ' ' + c.name).join('; ')}`,
+    ...(rs.items || []).map(r => `${r.type}: ${r.title}${r.isbn ? ' (ISBN ' + r.isbn + ')' : ''}`),
+    dsaDone && `Confident in ${dsaDone} of ${DSA_TOPICS.length} core DSA topics`
+  ].filter(Boolean);
+  const gaps = [
+    !(rs.journals) && 'Journal / Scopus publications: none yet',
+    !(rs.ipr) && 'Patents / IPR: none yet',
+    ...fb.params.slice().sort((a, b) => a.rating - b.rating).slice(0, 2).map(x => `Improve ${x.name} (${x.rating})`),
+    ap.length && `Latest HOD suggestion: ${ap[0].suggestion}`,
+    overdue && overdue.title,
+    pl.list.length && (pl.list.length - placed.length - intern.length) && `${pl.list.length - placed.length - intern.length} placement mentees still without an offer`,
+    DSA_TOPICS.length - dsaDone && `${DSA_TOPICS.length - dsaDone} DSA topics not yet ticked as confident`
+  ].filter(Boolean);
+  const tile = (n, l, sub, cls) => `<div class="card stat ${cls || ''}" style="cursor:default"><div class="n">${n}</div><div class="l">${l}</div>${sub ? `<div style="font-size:12px;color:var(--mute);margin-top:4px">${sub}</div>` : ''}</div>`;
+  $('#main').innerHTML = `
+  <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:260px">
+      <div style="font-size:22px;font-weight:700;letter-spacing:-.01em">${esc(me.name || 'Abhishek Gond')}</div>
+      <div style="color:var(--mute)">${esc(me.designation || '')}${me.domain ? ' · ' + esc(me.domain) : ''}</div>
+      <div style="color:var(--mute);font-size:13px">${esc(me.school || '')}${me.org ? ', ' + esc(me.org) : ''}${me.since ? ' · at LPU since ' + esc(me.since) : ''}${me.uid ? ' · UID ' + esc(me.uid) : ''}</div>
+    </div>
+    <div style="text-align:right;font-size:12px;color:var(--mute)">UMS data refreshed ${fmtDate(p.updatedAt)}<br>Placement &amp; mentee numbers: live</div>
+  </div>
+  <div class="grid stats" style="margin-top:14px">
+    ${tile(fbAvg != null ? fbAvg.toFixed(2) + '<span style="font-size:15px;color:var(--mute)"> / 5</span>' : '—', 'Student feedback', fb.session || '', fbAvg >= 4.2 ? 'ok' : 'warn')}
+    ${tile(apAvg != null ? apAvg.toFixed(2) + '<span style="font-size:15px;color:var(--mute)"> / 10</span>' : '—', 'HOD monthly appraisal', ap.length + ' months')}
+    ${tile(workDays ? pct(presentDays, workDays) + '%' : '—', 'Days present', presentDays + ' of ' + workDays + ' working days')}
+    ${tile(placed.length + ' / ' + pl.list.length, 'Placement mentees placed', intern.length + ' more with internships', 'ok')}
+    ${tile(teach.weeklyHours || '—', 'Teaching hrs / week', (teach.courses || []).map(c => c.code).join(', '))}
+    ${tile((tr.hours || 0) + 'h', 'Training / FDP hours', 'target ' + (tr.target || '—') + 'h', (tr.hours || 0) >= (tr.target || 0) ? 'ok' : 'warn')}
+    ${tile(openTodos.length, 'Open work items', openTodos.filter(t => t.priority === 'high').length + ' high priority · see Today', openTodos.some(t => t.priority === 'high') ? 'bad' : 'ok')}
+    ${tile(mentees || '—', 'Mentees (total)', S.filter(s => group(s) === 'placement').length + ' placement · ' + S.filter(s => group(s) === 'fresher').length + ' fresher')}
+    ${tile((rs.journals || 0) + (rs.conferences || 0) + (rs.books || 0) + (rs.ipr || 0), 'Research outputs', `${rs.journals || 0} journal · ${rs.books || 0} book ch. · ${rs.ipr || 0} IPR`, ((rs.journals || 0) + (rs.ipr || 0)) ? '' : 'warn')}
+  </div>
+
+  <div class="two" style="margin-top:4px">
+    <div>
+      <h2>📚 What I teach</h2>
+      <div class="card">
+        ${(teach.courses || []).map(c => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(c.code)}</b> · ${esc(c.name)}<div style="font-size:12.5px;color:var(--mute)">${esc(c.role || '')}${c.sections ? ' · ' + esc(c.sections) : ''}${c.hours ? ' · ' + esc(c.hours) + ' hrs/week' : ''}</div></div>`).join('')}
+        ${teach.term ? `<div style="font-size:12px;color:var(--mute);margin-top:8px">Term ${esc(teach.term)} timetable</div>` : ''}
+      </div>
+      <h2>⭐ Student feedback ${fb.session ? '(' + esc(fb.session) + ')' : ''}</h2>
+      <div class="card"><div class="bars">${fb.params.map(x => meter(x.rating, 5, x.name, x.rating < 4.25 ? 'low' : '')).join('')}</div>
+        <div style="font-size:12px;color:var(--mute);margin-top:8px">Source: UMS Teaching Performance Dashboard. ${fb.inspectionsBelow70 === 0 ? 'No class inspection rated below 70.' : ''}</div></div>
+      <h2>📝 HOD appraisal remarks</h2>
+      <div class="card" style="padding:4px 12px">${ap.map(a => `<div class="todo" style="grid-template-columns:70px 1fr 50px"><b>${esc(a.month)}</b><div><div>${esc(a.strength)}</div><div class="meta">Suggestion: ${esc(a.suggestion)}</div></div><b style="text-align:right">${esc(a.rating)}</b></div>`).join('')}</div>
+    </div>
+    <div>
+      <h2>🗓 My attendance ${at.range ? '(' + esc(at.range) + ')' : ''}</h2>
+      <div class="card"><div class="tablewrap" style="border:0"><table><tr><th>Month</th><th>Present</th><th>Leave</th><th>Part-day</th><th>Holidays</th></tr>
+        ${months.map(m => `<tr style="cursor:default"><td>${esc(m.month)}</td><td class="num">${m.present}</td><td class="num">${(m.cl || 0) + (m.other || 0)}</td><td class="num">${m.partial || 0}</td><td class="num">${m.holidays || 0}</td></tr>`).join('')}
+        <tr style="cursor:default;font-weight:700"><td>Total</td><td class="num">${presentDays}</td><td class="num">${leaveDays}</td><td class="num">${partial}</td><td class="num">${months.reduce((s, m) => s + (m.holidays || 0), 0)}</td></tr></table></div></div>
+      <h2>🎯 Placement outcomes (mentees)</h2>
+      <div class="card">
+        <div class="bars">${meter(placed.length, pl.list.length, 'Placed (full-time)', '')}${meter(intern.length, pl.list.length, 'Internship offers', '')}${meter(pl.list.length - placed.length - intern.length, pl.list.length, 'Still to place', 'low')}</div>
+        <div style="margin-top:10px;font-size:13px"><b>Recruiters:</b> ${companies.map(c => `<span class="tag mute" style="margin:2px">${esc(c)}</span>`).join(' ') || '—'}</div>
+        <div style="font-size:12px;color:var(--mute);margin-top:6px">${esc(pl.batch || '')}</div>
+      </div>
+      <h2>🎓 Professional development</h2>
+      <div class="card" style="padding:4px 12px">${tr.courses.map(c => `<div class="todo" style="grid-template-columns:1fr 70px"><div><div class="tt" style="font-weight:500">${esc(c.name)}</div><div class="meta">${c.attended}/${c.total} sessions</div></div><span class="tag ${c.pct >= 75 ? 'ok' : 'warn'}" style="justify-self:end;align-self:center">${c.pct}%</span></div>`).join('')}</div>
+      <h2>🔬 Research</h2>
+      <div class="card">${(rs.items || []).map(r => `<div style="padding:4px 0"><b>${esc(r.type)}</b>: ${esc(r.title)}${r.isbn ? ' · ISBN ' + esc(r.isbn) : ''}${r.year ? ' (' + esc(r.year) + ')' : ''}</div>`).join('') || '<div class="empty" style="padding:10px">No entries yet</div>'}</div>
+      <h2>🧾 Academic & admin duties</h2>
+      <div class="card"><ul style="margin:0;padding-left:18px">${duties.map(d => `<li>${esc(d)}</li>`).join('')}</ul></div>
+    </div>
+  </div>
+
+  <h2>🧠 DSA topics I teach confidently (${dsaDone}/${DSA_TOPICS.length}) <span style="font-weight:400;color:var(--mute);font-size:12.5px">— tick to update; saved in this browser</span></h2>
+  <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 16px">
+    ${DSA_TOPICS.map(t => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="checkbox" data-dsa="${esc(t[0])}" ${p.dsa[t[0]] ? 'checked' : ''}><span>${esc(t[0])}</span><span class="tag mute" style="margin-left:auto">${esc(t[1])}</span></label>`).join('')}
+  </div>
+
+  <h2>🚀 For my next job application</h2>
+  <div class="two">
+    <div class="card"><b style="color:var(--ok)">Strengths to highlight</b><ul style="margin:6px 0 0;padding-left:18px">${highlights.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>
+    <div class="card"><b style="color:var(--warn)">Gaps to work on</b><ul style="margin:6px 0 0;padding-left:18px">${gaps.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>
+  </div>
+  <p style="color:var(--mute);font-size:12px;margin-top:14px">Feedback, appraisal, attendance, timetable, training and research are refreshed from UMS by the Monday morning scan. Placement, mentee and work-item numbers update live whenever the Mentee Hub data changes. Private: stored only in this browser.</p>`;
+  document.querySelectorAll('[data-dsa]').forEach(cb => cb.onchange = () => { profileData().dsa[cb.dataset.dsa] = cb.checked; save(); renderProfile(); });
+}
 
 function renderOverview() {
   const S = all();
