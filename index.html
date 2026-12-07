@@ -246,7 +246,7 @@ function renderToday() {
     <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
       <h2 style="font-size:20px;margin:0">Today's work</h2>
       <button class="btn primary small" id="fetchTodos">⟳ Fetch to-do (Gmail · WhatsApp · UMS · Sheets)</button>
-      <span style="color:var(--mute)">${lastScan ? 'Last scan ' + fmtDate(lastScan.at) + ' · ' + esc(lastScan.summary || '') : 'No scan yet — the 9:05 AM scan fills this list (Mon–Sat).'}</span>
+      <span style="color:var(--mute)">${lastScan ? 'Last scan ' + fmtDate(lastScan.at) + ' · ' + esc(lastScan.summary || '') : 'No scan yet — the 9:25 AM scan fills this list (Mon–Sat).'}</span>
     </div>
     ${lastEod && lastEod.pending && lastEod.pending.length ? `<div class="report" style="margin-top:14px"><b>⚠ Pending from ${esc(lastEod.date)} (end-of-day report)</b>
       <ul style="margin:6px 0 0;padding-left:18px">${lastEod.pending.map(p => `<li><b>${esc(p.priority === 'high' ? 'HIGH' : p.priority || '')}</b> ${esc(p.title)}${p.link ? ` — <a href="${esc(p.link)}" target="_blank" rel="noopener">open</a>` : ''}</li>`).join('')}</ul>
