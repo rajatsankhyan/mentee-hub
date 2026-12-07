@@ -232,7 +232,7 @@ function bucketOf(t) {
   return n <= 2 ? 'red' : n <= 5 ? 'yellow' : 'grey';
 }
 function dueLabel(t) { const n = daysLeft(t); if (n == null) return ''; return n < 0 ? `<span class="duepill" style="color:var(--bad)">${-n} din overdue</span>` : n === 0 ? '<span class="duepill" style="color:var(--bad)">aaj</span>' : n === 1 ? '<span class="duepill" style="color:var(--bad)">kal</span>' : `<span class="duepill">${n} din baaki</span>`; }
-const CLAUDE_FETCH_URL = 'https://claude.ai/code/session_01H4Ezy1KarRh2RhVRvDaH9S';
+const CLAUDE_FETCH_URL = 'https://claude.ai/new?q=' + encodeURIComponent('Mentee Hub ke liye fetch karo: Brave mein UMS + LPU eMail, Gmail, mentee WhatsApp group aur Google Sheets (UID 35239 wali rows) padh kar meri to-do list update karo.');
 function renderToday() {
   db.todos = db.todos || []; db.reports = db.reports || [];
   const open = db.todos.filter(t => t.status !== 'done' && t.kind !== 'auto' && t.kind !== 'approve').sort((a, b) => (daysLeft(a) ?? 99) - (daysLeft(b) ?? 99) || (PRIO[a.priority] ?? 1) - (PRIO[b.priority] ?? 1));
@@ -245,7 +245,7 @@ function renderToday() {
   $('#main').innerHTML = `
     <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
       <h2 style="font-size:20px;margin:0">Today's work</h2>
-      <button class="btn primary small" id="fetchTodos">⟳ Fetch to-do (Gmail · WhatsApp K3D08 · UMS · Sheets)</button>
+      <button class="btn primary small" id="fetchTodos">⟳ Fetch to-do (Gmail · WhatsApp · UMS · Sheets)</button>
       <span style="color:var(--mute)">${lastScan ? 'Last scan ' + fmtDate(lastScan.at) + ' · ' + esc(lastScan.summary || '') : 'No scan yet — the 9:05 AM scan fills this list (Mon–Sat).'}</span>
     </div>
     ${lastEod && lastEod.pending && lastEod.pending.length ? `<div class="report" style="margin-top:14px"><b>⚠ Pending from ${esc(lastEod.date)} (end-of-day report)</b>
@@ -270,8 +270,8 @@ function renderToday() {
   $('#fetchTodos').onclick = () => {
     db.fetchRequests = (db.fetchRequests || []).concat(Date.now()).slice(-20); save();
     $('#modalBox').innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-size:18px">Fetch to-do</h2><button class="btn small" onclick="$('#modal').classList.remove('open')">✕</button></div>
-      <p>Claude aapke Brave mein <b>UMS + LPU eMail</b>, <b>Gmail</b>, <b>WhatsApp group K3D08</b> aur mails/WhatsApp mein aaye <b>Google Sheets</b> (UID 35210 wali rows) padh kar yeh list update karega. Subah 9:25 (Mon–Sat) yeh apne aap hota hai.</p>
-      <p><b>Abhi chalana hai?</b> Neeche button se Claude khulega — wahan bas <code>fetch karo</code> likh dijiye. Ek scan mein ~10–15 minute lagte hain; UMS logged in hona chahiye.</p>
+      <p>Claude aapke Brave mein <b>UMS + LPU eMail</b>, <b>Gmail</b>, <b>mentee WhatsApp group</b> aur mails/WhatsApp mein aaye <b>Google Sheets</b> (UID 35239 wali rows) padh kar yeh list update karega.</p>
+      <p><b>Abhi chalana hai?</b> Neeche button se Claude khulega — prompt pehle se bhara hoga, bas Enter dabaiye. Ek scan mein ~10–15 minute lagte hain; UMS logged in hona chahiye.</p>
       <a class="btn primary" href="${CLAUDE_FETCH_URL}" target="_blank" rel="noopener">Claude kholo ↗</a>`;
     $('#modal').classList.add('open');
   };
