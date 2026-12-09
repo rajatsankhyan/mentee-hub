@@ -254,6 +254,10 @@ function applyAssigned() {
     s.sheetStatus = a.sheetStatus; s.sheetCompany = a.sheetCompany;
   }
 }
+// final-year batch = admission year of students in their 4th year (Jul–Jun academic year)
+const FINAL_BATCH = (() => { const d = new Date(); return (d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1) - 3; })();
+function batchOf(s) { const b = parseInt(s.batch, 10); return b || (/^1\d{7}$/.test(String(s.reg)) ? 2000 + parseInt(String(s.reg).slice(1, 3), 10) : null); }
+function isFinalYear(s) { return batchOf(s) === FINAL_BATCH; }
 function group(s) {
   const A = assignedMap();
   if (A && A.has(String(s.reg))) return 'placement';
@@ -278,7 +282,7 @@ function attClass(a) { return a == null ? 'mute' : a < LOW_ATT ? 'bad' : a < 85 
 
 // ---------------- views ----------------
 let view = 'today';
-const state = { placement: { q: '', f: '', sort: 'name', dir: 1 }, fresher: { q: '', f: '', sort: 'name', dir: 1 } };
+const state = { placement: { q: '', f: 'final', sort: 'name', dir: 1 }, fresher: { q: '', f: '', sort: 'name', dir: 1 } };
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; go(b.dataset.v); });
 function go(v, filter) {
   view = v;
@@ -453,7 +457,7 @@ function renderProfile() {
   const presentDays = months.reduce((s, m) => s + (m.present || 0), 0), leaveDays = months.reduce((s, m) => s + (m.cl || 0) + (m.other || 0), 0), partial = months.reduce((s, m) => s + (m.partial || 0), 0);
   const workDays = presentDays + leaveDays + partial;
   const tr = p.training || { courses: [] };
-  const liveP = all().filter(s => group(s) === 'placement');
+  const liveP = all().filter(s => group(s) === 'placement' && isFinalYear(s));
   const offerOf = s => { const o = s.placement && s.placement.offers && s.placement.offers.find(x => /PLACED|SELECTED/i.test(x.status)); return s.sheetCompany || (o && o.company) || ''; };
   const pl = liveP.length ? { batch: liveP.length + ' placement mentees · live from Mentee Hub data', live: true, list: liveP.map(s => ({ name: s.name, status: /intern/i.test(s.sheetStatus || '') ? 'Internship' : isPlaced(s) ? 'Placed' : 'Not Placed', company: offerOf(s) })) } : (p.placement || { list: [] });
   const placed = pl.list.filter(x => x.status === 'Placed'), intern = pl.list.filter(x => x.status === 'Internship');
@@ -501,7 +505,7 @@ function renderProfile() {
     ${tile(teach.weeklyHours || '—', 'Teaching hrs / week', (teach.courses || []).map(c => c.code).join(', '))}
     ${tile((tr.hours || 0) + 'h', 'Training / FDP hours', 'target ' + (tr.target || '—') + 'h', (tr.hours || 0) >= (tr.target || 0) ? 'ok' : 'warn')}
     ${tile(openTodos.length, 'Open work items', openTodos.filter(t => t.priority === 'high').length + ' high priority · see Today', openTodos.some(t => t.priority === 'high') ? 'bad' : 'ok')}
-    ${tile(mentees || '—', 'Mentees (total)', S.filter(s => group(s) === 'placement').length + ' placement · ' + S.filter(s => group(s) === 'fresher').length + ' fresher')}
+    ${tile(mentees || '—', 'Mentees (total)', S.filter(s => group(s) === 'placement' && isFinalYear(s)).length + ' final-year placement · ' + S.filter(s => group(s) === 'fresher').length + ' fresher')}
     ${tile((rs.journals || 0) + (rs.conferences || 0) + (rs.books || 0) + (rs.ipr || 0), 'Research outputs', `${rs.journals || 0} journal · ${rs.books || 0} book ch. · ${rs.ipr || 0} IPR`, ((rs.journals || 0) + (rs.ipr || 0)) ? '' : 'warn')}
   </div>
 
@@ -640,7 +644,7 @@ function renderCapPanel() {
 function renderOverview() {
   const S = all();
   if (!S.length) { $('#main').innerHTML = onboarding(); return; }
-  const P = S.filter(s => group(s) === 'placement'), F = S.filter(s => group(s) === 'fresher');
+  const Pall = S.filter(s => group(s) === 'placement'), P = Pall.filter(isFinalYear), F = S.filter(s => group(s) === 'fresher');
   const low = S.filter(s => { const a = att(s); return a != null && a < LOW_ATT; });
   const fee = S.filter(s => s.feeBalance > 10000);
   const placed = P.filter(isPlaced);
@@ -649,7 +653,7 @@ function renderOverview() {
   const alerts = S.filter(s => flags(s).length).sort((a, b) => (att(a) ?? 999) - (att(b) ?? 999));
   $('#main').innerHTML = `
     <div class="grid stats">
-      ${stat(P.length, 'Placement mentees', '', 'placement', '')}
+      ${stat(P.length, 'Placement mentees (final year ' + FINAL_BATCH + ')' + (Pall.length > P.length ? ' · +' + (Pall.length - P.length) + ' other batches' : ''), '', 'placement', 'final')}
       ${stat(F.length, 'Fresher mentees', '', 'fresher', '')}
       ${stat(placed.length + ' / ' + P.length, 'Placed', 'ok', 'placement', 'placed')}
       ${stat(low.length, 'Attendance below 75%', low.length ? 'bad' : 'ok', low.some(s => group(s) === 'fresher') && !low.some(s => group(s) === 'placement') ? 'fresher' : 'placement', 'low')}
@@ -718,6 +722,7 @@ function bindRows() { document.querySelectorAll('tr[data-reg]').forEach(tr => tr
 const selected = new Set();
 const FILTERS = {
   '': ['All', () => true],
+  final: ['Final year', s => isFinalYear(s)],
   low: ['Attendance < 75%', s => { const a = att(s); return a != null && a < LOW_ATT; }],
   fee: ['Fee due', s => s.feeBalance > 10000],
   placed: ['Placed', s => isPlaced(s)],
@@ -730,7 +735,7 @@ function renderList(kind) {
   const cols = kind === 'placement'
     ? ['name', 'section', 'program', 'phone', 'att', 'cgpa', 'placement', 'fee', 'flags', 'synced']
     : ['name', 'section', 'phone', 'parent', 'att', 'classes', 'marks12', 'meeting', 'fee', 'flags', 'synced'];
-  const filters = kind === 'placement' ? ['', 'low', 'fee', 'placed', 'notplaced', 'stale'] : ['', 'low', 'fee', 'meeting', 'stale'];
+  const filters = kind === 'placement' ? ['final', '', 'low', 'fee', 'placed', 'notplaced', 'stale'] : ['', 'low', 'fee', 'meeting', 'stale'];
   let rows = all().filter(s => group(s) === kind).filter(FILTERS[st.f] ? FILTERS[st.f][1] : () => true);
   if (st.q) { const q = st.q.toLowerCase(); rows = rows.filter(s => [s.name, s.reg, s.section, s.phone, s.program].join(' ').toLowerCase().includes(q)); }
   const key = COLS[st.sort][2];
